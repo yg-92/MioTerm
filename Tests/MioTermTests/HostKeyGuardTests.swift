@@ -6,7 +6,9 @@ struct HostKeyProberTests {
     @Test func hostTokenOnlyBracketsWhenNeeded() {
         #expect(HostKeyProber.hostToken(host: "example.com", port: 22) == "example.com")
         #expect(HostKeyProber.hostToken(host: "example.com", port: 2222) == "[example.com]:2222")
-        #expect(HostKeyProber.hostToken(host: "::1", port: 22) == "[::1]:22")
+        #expect(HostKeyProber.hostToken(host: "::1", port: 22) == "::1")
+        #expect(HostKeyProber.hostToken(host: "[::1]", port: 22) == "::1")
+        #expect(HostKeyProber.hostToken(host: "::1", port: 2222) == "[::1]:2222")
     }
 
     @Test func parsesKeyscanOutputAndRewritesNames() {

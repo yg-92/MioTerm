@@ -40,6 +40,11 @@ public struct HostKeyGuard {
         let stored = host.hostKeyFingerprint.trimmingCharacters(in: .whitespacesAndNewlines)
 
         if !stored.isEmpty, let matched = scanned.first(where: { $0.fingerprint == stored }) {
+            // 若主机配置已信任该指纹，但 known_hosts 缺少当前规范 token（例如历史版本的 [ipv6]:22 或被手工删改），
+            // 自动补写规范条目，避免 ssh / sftp 的 StrictHostKeyChecking=yes 拒绝连接。
+            if !knownHosts.hasEntry(for: token) {
+                try? knownHosts.trust(scanned)
+            }
             return .trusted(matched)
         }
         // 配置里没有记录时，known_hosts 可能已有条目（手工导入，或删掉配置记录后

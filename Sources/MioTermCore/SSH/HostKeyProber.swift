@@ -88,10 +88,13 @@ public final class HostKeyProber: HostKeyScanning, @unchecked Sendable {
         return sorted(keyed)
     }
 
-    /// known_hosts 的命名字段：只有非默认端口或含冒号的地址才加方括号。
+    /// known_hosts 的命名字段：遵循 OpenSSH `put_host_port` 规则，仅在非默认端口（port != 22）时使用 `[host]:port`；
+    /// 默认 22 端口即使是 IPv6 地址也不加方括号（如 `240e:...`），否则 OpenSSH 严格校验会报找不到主机公钥。
     public static func hostToken(host: String, port: Int) -> String {
-        let needsBrackets = port != 22 || host.contains(":")
-        return needsBrackets ? "[\(host)]:\(port)" : host
+        let bare = (host.hasPrefix("[") && host.hasSuffix("]"))
+            ? String(host.dropFirst().dropLast())
+            : host
+        return port != 22 ? "[\(bare)]:\(port)" : bare
     }
 
     static func parseKeyscanLines(_ text: String, token: String) -> [ScannedHostKey] {
