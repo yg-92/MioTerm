@@ -194,7 +194,10 @@ final class WorkspaceViewController: NSSplitViewController {
         sidebarExpandButton.alphaValue = 0
         sidebarExpandButton.isHidden = true
         mainArea.view.addSubview(sidebarExpandButton)
-        let top = sidebarExpandButton.topAnchor.constraint(equalTo: mainArea.view.topAnchor, constant: 14)
+        let top = sidebarExpandButton.topAnchor.constraint(
+            equalTo: mainArea.view.topAnchor,
+            constant: SessionTabBarView.height + 12
+        )
         let leading = sidebarExpandButton.leadingAnchor.constraint(equalTo: mainArea.view.leadingAnchor, constant: -16)
         sidebarExpandTopConstraint = top
         sidebarExpandLeadingConstraint = leading
@@ -217,7 +220,7 @@ final class WorkspaceViewController: NSSplitViewController {
         let shouldShow = collapsed && applicable
 
         sidebarExpandButton.toolTip = L10n.tr(contextController == nil ? .sidebarExpandHosts : .sidebarExpandFiles)
-        sidebarExpandTopConstraint?.constant = contextController == nil ? 14 : 46
+        sidebarExpandTopConstraint?.constant = SessionTabBarView.height + 12
         sidebarExpandButton.refreshColors()
 
         guard shouldShow != isSidebarExpandVisible else { return }
