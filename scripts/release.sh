@@ -14,13 +14,21 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
+ENV_FILE="${MIOTERM_RELEASE_ENV:-$HOME/.config/mioterm/release.env}"
+if [[ -f "$ENV_FILE" ]]; then
+  set -a
+  # shellcheck disable=SC1090
+  source "$ENV_FILE"
+  set +a
+fi
+
 GITHUB_REPO="yg-92/MioTerm"
 GITEE_OWNER="yg92"
 GITEE_REPO="mio-term"
 
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$ROOT/Resources/Info.plist")"
 TAG="v${VERSION}"
-ARCHS="${ARCHS:-arm64 x86_64}"
+ARCHS="${ARCHS:-$(uname -m)}"
 NOTES="${RELEASE_NOTES:-MioTerm ${TAG}}"
 
 echo "==> 准备发布 ${TAG}（架构：${ARCHS}）"
