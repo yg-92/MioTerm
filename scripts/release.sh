@@ -28,7 +28,7 @@ GITEE_REPO="mio-term"
 
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$ROOT/Resources/Info.plist")"
 TAG="v${VERSION}"
-ARCHS="${ARCHS:-$(uname -m)}"
+ARCHS="${ARCHS:-arm64 x86_64}"
 NOTES="${RELEASE_NOTES:-MioTerm ${TAG}}"
 
 echo "==> 准备发布 ${TAG}（架构：${ARCHS}）"
