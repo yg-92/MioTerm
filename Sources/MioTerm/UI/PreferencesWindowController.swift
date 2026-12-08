@@ -53,6 +53,9 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate, N
     private let concurrencyField = NSTextField()
     private let timeoutField = NSTextField()
     private let keepaliveField = NSTextField()
+    private let autoCheckUpdatesCheckbox = NSButton(checkboxWithTitle: L10n.tr(.prefAutoCheckUpdates), target: nil, action: nil)
+    private let checkUpdatesButton = NSButton(title: L10n.tr(.prefCheckUpdatesButton), target: nil, action: nil)
+    private let versionLabel = NSTextField(labelWithString: "")
     private let commandKeyPopup = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
     private let controlKeyPopup = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
     private let optionKeyPopup = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
@@ -159,7 +162,7 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate, N
         for control: NSControl in [
             languagePopup, appearancePopup, contrastPopup, accentPopup,
             fontPopup, fontSizePopup, treeFontSizePopup, treeIconSizePopup,
-            bellCheckbox, followCheckbox,
+            bellCheckbox, followCheckbox, autoCheckUpdatesCheckbox,
             commandKeyPopup, controlKeyPopup, optionKeyPopup,
         ] {
             control.target = self
@@ -190,6 +193,18 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate, N
         styleButton.target = self
         styleButton.action = #selector(openStyles(_:))
         styleButton.bezelStyle = .rounded
+
+        checkUpdatesButton.target = self
+        checkUpdatesButton.action = #selector(checkUpdatesClicked(_:))
+        checkUpdatesButton.bezelStyle = .rounded
+        versionLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        versionLabel.textColor = .secondaryLabelColor
+        versionLabel.stringValue = L10n.tr(.prefCurrentVersionLabel, AppUpdateChecker.currentBundleVersion)
+
+        let updateActionRow = NSStackView(views: [checkUpdatesButton, versionLabel])
+        updateActionRow.orientation = .horizontal
+        updateActionRow.alignment = .centerY
+        updateActionRow.spacing = 10
 
         opacitySlider.widthAnchor.constraint(equalToConstant: 190).isActive = true
         opacityValueLabel.font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
@@ -244,6 +259,8 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate, N
                 [label(.prefKeepalive), keepaliveField],
                 [label(.prefUploadChunk), chunkField],
                 [label(.prefMaxConcurrent), concurrencyField],
+                [label(.prefSoftwareUpdate), autoCheckUpdatesCheckbox],
+                [NSView(), updateActionRow],
             ]),
             (.prefTabRemoteDesktop, [
                 [label(.prefRemoteCommandKey), commandKeyPopup],
@@ -359,6 +376,9 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate, N
         terminalTypeHint.stringValue = L10n.tr(.prefTerminalTypeHint)
         bellCheckbox.title = L10n.tr(.prefBellTitle)
         followCheckbox.title = L10n.tr(.prefFollowDirectoryTitle)
+        autoCheckUpdatesCheckbox.title = L10n.tr(.prefAutoCheckUpdates)
+        checkUpdatesButton.title = L10n.tr(.prefCheckUpdatesButton)
+        versionLabel.stringValue = L10n.tr(.prefCurrentVersionLabel, AppUpdateChecker.currentBundleVersion)
         scrollbackField.toolTip = L10n.tr(.prefScrollbackTooltip)
     }
 
@@ -399,6 +419,7 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate, N
         concurrencyField.stringValue = "\(settings.maxConcurrentTransfers)"
         timeoutField.stringValue = "\(settings.defaultConnectTimeout)"
         keepaliveField.stringValue = "\(settings.defaultKeepaliveInterval)"
+        autoCheckUpdatesCheckbox.state = settings.autoCheckUpdates ? .on : .off
         commandKeyPopup.selectItem(at: RemoteModifierTarget.allCases.firstIndex(of: settings.remoteKeyMapping.commandKey) ?? 0)
         controlKeyPopup.selectItem(at: RemoteModifierTarget.allCases.firstIndex(of: settings.remoteKeyMapping.controlKey) ?? 0)
         optionKeyPopup.selectItem(at: RemoteModifierTarget.allCases.firstIndex(of: settings.remoteKeyMapping.optionKey) ?? 0)
@@ -467,6 +488,7 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate, N
                 settings.maxConcurrentTransfers = Int(concurrencyField.stringValue) ?? settings.maxConcurrentTransfers
                 settings.defaultConnectTimeout = Int(timeoutField.stringValue) ?? settings.defaultConnectTimeout
                 settings.defaultKeepaliveInterval = Int(keepaliveField.stringValue) ?? settings.defaultKeepaliveInterval
+                settings.autoCheckUpdates = autoCheckUpdatesCheckbox.state == .on
                 settings.remoteKeyMapping = RemoteKeyMapping(
                     commandKey: selected(commandKeyPopup, RemoteModifierTarget.allCases),
                     controlKey: selected(controlKeyPopup, RemoteModifierTarget.allCases),
@@ -540,6 +562,10 @@ final class PreferencesWindowController: NSWindowController, NSWindowDelegate, N
     }
 
     @objc private func openStyles(_ sender: Any?) { showStyles() }
+
+    @objc private func checkUpdatesClicked(_ sender: Any?) {
+        AppUpdateCoordinator.shared.checkManually(anchorWindow: window)
+    }
 
     func windowWillClose(_ notification: Notification) {
         opacitySaveWorkItem?.cancel()

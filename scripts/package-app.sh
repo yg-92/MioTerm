@@ -51,7 +51,16 @@ cp "$ROOT/DESCRIPTION.md" "$DIST_DIR/项目简介.txt"
 move_to_trash "$ZIP"
 ditto -c -k --norsrc --keepParent "$DIST_DIR" "$ZIP"
 
+CHECKSUMS_FILE="$DIST_PARENT/checksums.txt"
+ZIP_BASENAME="$(basename "$ZIP")"
+ZIP_SHA256="$(shasum -a 256 "$ZIP" | awk '{print $1}')"
+touch "$CHECKSUMS_FILE"
+grep -v " ${ZIP_BASENAME}\$" "$CHECKSUMS_FILE" > "${CHECKSUMS_FILE}.tmp" || true
+mv "${CHECKSUMS_FILE}.tmp" "$CHECKSUMS_FILE"
+echo "${ZIP_SHA256}  ${ZIP_BASENAME}" >> "$CHECKSUMS_FILE"
+
 echo "发行包：$ZIP"
 echo "版本：${VERSION}（build ${BUILD_NUMBER}） · 架构：${ARCH_LIST}"
-shasum -a 256 "$ZIP" | awk '{print "SHA-256：" $1}'
+echo "SHA-256：${ZIP_SHA256}"
+echo "校验文件：$CHECKSUMS_FILE"
 echo "提示：临时签名未经过 Apple 公证，接收方首次打开需按“README.txt”放行一次。"

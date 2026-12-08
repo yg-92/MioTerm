@@ -69,6 +69,10 @@ public enum LocalizationPacks {
             .prefMaxConcurrent: "并发传输数",
             .prefConnectTimeout: "默认超时 (秒)",
             .prefKeepalive: "默认保活 (秒)",
+            .prefSoftwareUpdate: "软件更新",
+            .prefAutoCheckUpdates: "启动时自动检查新版本",
+            .prefCheckUpdatesButton: "检查更新…",
+            .prefCurrentVersionLabel: "当前版本 v%@",
             .prefSaveFailedTitle: "无法保存设置",
             .prefInvalidTitle: "设置值无效",
             .prefInvalidScrollback: "回滚行数需在 200 到 100,000 之间。",
@@ -122,6 +126,7 @@ public enum LocalizationPacks {
 
             // 主菜单
             .menuAbout: "关于 MioTerm",
+            .menuCheckForUpdates: "检查更新…",
             .menuSettings: "设置…",
             .menuMakeDefaultTerminal: "设为默认终端",
             .menuRestoreSystemTerminal: "恢复系统默认终端",
@@ -708,6 +713,10 @@ public enum LocalizationPacks {
             .prefMaxConcurrent: "Max Transfers",
             .prefConnectTimeout: "Default Timeout (s)",
             .prefKeepalive: "Default Keepalive (s)",
+            .prefSoftwareUpdate: "Software Update",
+            .prefAutoCheckUpdates: "Automatically check for updates on launch",
+            .prefCheckUpdatesButton: "Check for Updates…",
+            .prefCurrentVersionLabel: "Current v%@",
             .prefSaveFailedTitle: "Unable to Save Settings",
             .prefInvalidTitle: "Invalid Setting",
             .prefInvalidScrollback: "Scrollback lines must be between 200 and 100,000.",
@@ -761,6 +770,7 @@ public enum LocalizationPacks {
 
             // Main Menu
             .menuAbout: "About MioTerm",
+            .menuCheckForUpdates: "Check for Updates…",
             .menuSettings: "Settings…",
             .menuMakeDefaultTerminal: "Make MioTerm Default Term",
             .menuRestoreSystemTerminal: "Make Terminal.app Default Term",

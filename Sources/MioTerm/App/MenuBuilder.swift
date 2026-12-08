@@ -19,6 +19,7 @@ enum MenuBuilder {
         let item = NSMenuItem()
         let menu = NSMenu(title: "MioTerm")
         menu.addItem(withTitle: L10n.tr(.menuAbout), action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: L10n.tr(.menuCheckForUpdates), action: Selector(("checkForUpdates:")), keyEquivalent: "")
         menu.addItem(.separator())
         menu.addItem(withTitle: L10n.tr(.menuSettings), action: Selector(("showPreferences:")), keyEquivalent: ",")
         menu.addItem(.separator())

@@ -131,6 +131,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var maxConcurrentTransfers: Int
     public var defaultConnectTimeout: Int
     public var defaultKeepaliveInterval: Int
+    public var autoCheckUpdates: Bool
     public var remoteKeyMapping: RemoteKeyMapping
 
     public init(
@@ -153,6 +154,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         maxConcurrentTransfers: Int = 3,
         defaultConnectTimeout: Int = 10,
         defaultKeepaliveInterval: Int = 30,
+        autoCheckUpdates: Bool = true,
         remoteKeyMapping: RemoteKeyMapping = RemoteKeyMapping()
     ) {
         self.language = language
@@ -174,6 +176,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.maxConcurrentTransfers = maxConcurrentTransfers
         self.defaultConnectTimeout = defaultConnectTimeout
         self.defaultKeepaliveInterval = defaultKeepaliveInterval
+        self.autoCheckUpdates = autoCheckUpdates
         self.remoteKeyMapping = remoteKeyMapping
     }
 
@@ -206,6 +209,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         maxConcurrentTransfers = (try? c.decodeIfPresent(Int.self, forKey: .maxConcurrentTransfers)) ?? 3
         defaultConnectTimeout = (try? c.decodeIfPresent(Int.self, forKey: .defaultConnectTimeout)) ?? 10
         defaultKeepaliveInterval = (try? c.decodeIfPresent(Int.self, forKey: .defaultKeepaliveInterval)) ?? 30
+        autoCheckUpdates = (try? c.decodeIfPresent(Bool.self, forKey: .autoCheckUpdates)) ?? true
         remoteKeyMapping = (try? c.decodeIfPresent(RemoteKeyMapping.self, forKey: .remoteKeyMapping)) ?? RemoteKeyMapping()
     }
 

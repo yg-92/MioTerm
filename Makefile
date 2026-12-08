@@ -1,6 +1,6 @@
 APP := MioTerm
 
-.PHONY: all build app dist test run resolve clean
+.PHONY: all build app dist release test run resolve clean
 
 all: app
 
@@ -12,6 +12,9 @@ app:
 
 dist:
 	./scripts/package-app.sh
+
+release:
+	./scripts/release.sh
 
 test:
 	swift test --filter MioTermTests

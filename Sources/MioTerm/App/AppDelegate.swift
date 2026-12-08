@@ -32,6 +32,13 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
             pendingOpenURLs.removeAll()
             DefaultTerminalManager.handleOpenURLs(urls, in: controller.workspaceController)
         }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) { [weak controller] in
+            AppUpdateCoordinator.shared.checkAutomaticallyIfEnabled(anchorWindow: controller?.window)
+        }
+    }
+
+    @objc func checkForUpdates(_ sender: Any?) {
+        AppUpdateCoordinator.shared.checkManually(anchorWindow: mainWindow?.window)
     }
 
     @objc(application:openURLs:)

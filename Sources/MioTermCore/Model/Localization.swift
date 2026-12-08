@@ -108,6 +108,10 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case prefMaxConcurrent
     case prefConnectTimeout
     case prefKeepalive
+    case prefSoftwareUpdate
+    case prefAutoCheckUpdates
+    case prefCheckUpdatesButton
+    case prefCurrentVersionLabel
     case prefSaveFailedTitle
     case prefInvalidTitle
     case prefInvalidScrollback
@@ -161,6 +165,7 @@ public enum L10nKey: String, CaseIterable, Sendable {
 
     // MARK: - 主菜单
     case menuAbout
+    case menuCheckForUpdates
     case menuSettings
     case menuMakeDefaultTerminal
     case menuRestoreSystemTerminal
