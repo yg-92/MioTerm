@@ -939,6 +939,9 @@ final class SFTPBrowserViewController: NSViewController {
             let client = try await session.ensureClient()
             requestListing(try await client.realpath(startPath(for: session.host)))
         } catch {
+            if let sessionError = error as? SFTPSession.SessionError, case .terminalNotAlive = sessionError {
+                return
+            }
             // “服务器没开 SFTP”已经在列表的位置说明了，不必再弹一个错误框。
             guard session?.state != .unsupported else { return }
             AlertPresenter.fail(title: L10n.tr(.sftpOpenPanelFailed), message: error.localizedDescription, in: view.window)

@@ -38,11 +38,13 @@ final class SFTPSession {
     enum SessionError: LocalizedError {
         case notSupported(ConnectionProtocol)
         case disabled
+        case terminalNotAlive
 
         var errorDescription: String? {
             switch self {
             case .disabled: return L10n.tr(.sftpErrorDisabled)
             case .notSupported(let kind): return L10n.tr(.sftpErrorNotSupported, kind.displayName)
+            case .terminalNotAlive: return L10n.tr(.sftpStateClosed)
             }
         }
     }
@@ -96,7 +98,9 @@ final class SFTPSession {
             return client
         } catch {
             attempt = nil
-            if Self.indicatesMissingSubsystem(error) {
+            if let sessionError = error as? SessionError, case .terminalNotAlive = sessionError {
+                state = .closed
+            } else if Self.indicatesMissingSubsystem(error) {
                 environment.logger.warning("SFTP 通道 \(host.displayName) 未启用子系统：\(error.localizedDescription)")
                 state = .unsupported
             } else {
@@ -130,7 +134,8 @@ final class SFTPSession {
     private func open() async throws -> SFTPClient {
         guard host.protocolKind.supportsSFTP else { throw SessionError.notSupported(host.protocolKind) }
         guard host.sftpEnabled else { throw SessionError.disabled }
-        await waitForControlMasterIfNeeded()
+        try await waitForControlMasterIfNeeded()
+        guard isTerminalAlive() else { throw SessionError.terminalNotAlive }
         let launch = try SSHLaunchPlanner.sftpLaunch(
             host: host,
             secrets: environment.secrets(for: host),
@@ -153,16 +158,17 @@ final class SFTPSession {
 
     /// 若终端正在完成 2FA 等交互认证，等其 ControlMaster 套接字就绪再起 SFTP，
     /// 避免在终端完成认证前抢先起独立 SFTP 连接导致二次验证失败或重放拦截。
-    private func waitForControlMasterIfNeeded() async {
+    private func waitForControlMasterIfNeeded() async throws {
         let host = self.host
         let deadline = Date().addingTimeInterval(TimeInterval(max(30, host.connectTimeout + 25)))
         while Date() < deadline {
-            if Task.isCancelled || !isTerminalAlive() { return }
+            try Task.checkCancellation()
+            if !isTerminalAlive() { throw SessionError.terminalNotAlive }
             let ready = await Task.detached(priority: .utility) {
                 SSHLaunchPlanner.isControlMasterReady(host: host)
             }.value
             if ready { return }
-            try? await Task.sleep(for: .milliseconds(250))
+            try await Task.sleep(for: .milliseconds(250))
         }
     }
 
