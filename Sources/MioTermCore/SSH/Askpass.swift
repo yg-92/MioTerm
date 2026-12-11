@@ -31,14 +31,7 @@ public enum AskpassHelper {
             storedSecret = selectSecret(in: text, matching: prompt)
         }
 
-        let markerSuffix: String?
-        switch kind {
-        case .password: markerSuffix = ".pwused"
-        case .passphrase: markerSuffix = ".ppused"
-        case .oneTimeCode: markerSuffix = nil
-        }
-
-        if kind != .oneTimeCode, !storedSecret.isEmpty, let markerSuffix, !path.isEmpty {
+        if kind != .oneTimeCode, !storedSecret.isEmpty, let markerSuffix = markerSuffix(for: prompt, kind: kind), !path.isEmpty {
             let markerPath = path + markerSuffix
             if !FileManager.default.fileExists(atPath: markerPath) {
                 FileManager.default.createFile(atPath: markerPath, contents: nil)
@@ -56,6 +49,20 @@ public enum AskpassHelper {
         }
         FileHandle.standardOutput.write(Data((answer + "\n").utf8))
         exit(0)
+    }
+
+    static func markerSuffix(for prompt: String, kind: AskpassPromptKind) -> String? {
+        switch kind {
+        case .password:
+            let trimmed = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+            // keyboard-interactive 提示通常形如 "(user@host) Password:"，与 password 认证分开计数，
+            // 防止 password 认证被拒后切到 keyboard-interactive 时无法自动填入已保存密码。
+            return trimmed.hasPrefix("(") ? ".kipwused" : ".pwused"
+        case .passphrase:
+            return ".ppused"
+        case .oneTimeCode:
+            return nil
+        }
     }
 
     public static func classifyPrompt(_ prompt: String) -> AskpassPromptKind {
@@ -116,6 +123,7 @@ public enum AskpassHelper {
         guard let url else { return }
         try? FileManager.default.removeItem(at: url)
         try? FileManager.default.removeItem(atPath: url.path + ".pwused")
+        try? FileManager.default.removeItem(atPath: url.path + ".kipwused")
         try? FileManager.default.removeItem(atPath: url.path + ".ppused")
     }
 

@@ -58,4 +58,11 @@ struct AskpassTests {
         #expect(!FileManager.default.fileExists(atPath: leftover.path))
         #expect(FileManager.default.fileExists(atPath: launcher.path))
     }
+
+    @Test func markerSuffixSeparatesPasswordAndKeyboardInteractive() {
+        #expect(AskpassHelper.markerSuffix(for: "root@host's password: ", kind: .password) == ".pwused")
+        #expect(AskpassHelper.markerSuffix(for: "(root@host) Password:", kind: .password) == ".kipwused")
+        #expect(AskpassHelper.markerSuffix(for: "Enter passphrase for key:", kind: .passphrase) == ".ppused")
+        #expect(AskpassHelper.markerSuffix(for: "(root@host) Verification code:", kind: .oneTimeCode) == nil)
+    }
 }

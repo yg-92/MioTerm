@@ -64,10 +64,11 @@ struct SSHLaunchPlannerTests {
             secrets: TerminalSecrets(password: "hunter2"),
             context: makeContext()
         )
-        #expect(launch.arguments.contains("PreferredAuthentications=password,keyboard-interactive"))
+        #expect(launch.arguments.contains("PreferredAuthentications=keyboard-interactive,password"))
         #expect(launch.arguments.contains("PubkeyAuthentication=no"))
-        #expect(launch.arguments.contains("NumberOfPasswordPrompts=3"))
+        #expect(launch.arguments.contains("NumberOfPasswordPrompts=1"))
         #expect(launch.arguments.contains("ControlMaster=auto"))
+        #expect(launch.arguments.contains("ControlPersist=no"))
         #expect(launch.arguments.contains("ConnectTimeout=5"))
         #expect(launch.arguments.contains("ServerAliveInterval=45"))
 

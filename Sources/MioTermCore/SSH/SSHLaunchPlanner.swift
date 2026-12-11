@@ -92,7 +92,7 @@ public enum SSHLaunchPlanner {
         arguments.append(contentsOf: [
             "-o", "ControlMaster=auto",
             "-o", "ControlPath=/tmp/mioterm-ssh-%C",
-            "-o", "ControlPersist=10s",
+            "-o", "ControlPersist=no",
         ])
         arguments.append("-tt")
         arguments.append(contentsOf: destinationArguments(for: host))
@@ -197,11 +197,12 @@ public enum SSHLaunchPlanner {
             if !identity.isEmpty { options.append(contentsOf: ["-i", identity]) }
         case .password:
             options.append(contentsOf: [
-                "-o", "PreferredAuthentications=password,keyboard-interactive",
+                // 优先 keyboard-interactive，支持 Google Authenticator 等 2FA 与密码同轮交互，
+                // 避免先走 password 认证失败再重试导致多次弹窗；不支持时自动回落 password。
+                "-o", "PreferredAuthentications=keyboard-interactive,password",
                 "-o", "PubkeyAuthentication=no",
                 "-o", "IdentitiesOnly=yes",
-                // 允许密码 + Google Authenticator / keyboard-interactive 多步认证提示。
-                "-o", "NumberOfPasswordPrompts=3",
+                "-o", "NumberOfPasswordPrompts=1",
             ])
         case .privateKey:
             options.append(contentsOf: ["-o", "PreferredAuthentications=publickey", "-o", "IdentitiesOnly=yes"])
