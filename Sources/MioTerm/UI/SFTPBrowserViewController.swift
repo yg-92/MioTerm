@@ -18,6 +18,7 @@ final class SFTPBrowserViewController: NSViewController {
     /// 只对当前标签的终端订阅上下文变化，切标签后旧标签的输出不能再惊动这份列表。
     private weak var contextController: TerminalController?
     private var contextToken: UUID?
+    private var stateToken: UUID?
     private var lastContext = TerminalContext()
     /// 这个标签是否已经按终端目录对齐过一次；没有的话第一次拿到目标就得动，
     /// 不能因为「和上次记的上下文一样」而谁都不动。
@@ -574,6 +575,8 @@ final class SFTPBrowserViewController: NSViewController {
         guard controller !== contextController else { return }
         contextController?.removeContextObserver(contextToken)
         contextToken = nil
+        contextController?.removeStateObserver(stateToken)
+        stateToken = nil
         contextController = controller
         remoteHome = nil
         isResolvingHome = false
@@ -589,7 +592,29 @@ final class SFTPBrowserViewController: NSViewController {
             guard let self, self.contextController === controller else { return }
             self.applyTerminalContext(context)
         }
+        stateToken = controller?.addStateObserver { [weak self] state in
+            guard let self, self.contextController === controller else { return }
+            self.handleTerminalStateChange(state)
+        }
         FileLogger.shared.info(controller == nil ? "文件面板：解绑会话上下文" : "文件面板：接上会话上下文")
+    }
+
+    private func handleTerminalStateChange(_ state: TerminalController.State) {
+        guard isViewLoaded, view.window != nil, let session else { return }
+        switch state {
+        case .running:
+            if session.state == .closed {
+                Task { await self.connectAndBrowse() }
+            }
+        case .failed, .exited:
+            if session.state == .closed {
+                statusLabel.stringValue = state.label
+            }
+        case .idle, .starting:
+            if session.state == .closed {
+                statusLabel.stringValue = L10n.tr(.sftpOpeningChannel)
+            }
+        }
     }
 
     /// 跟随开关：这个标签上临时改过就用标签的，否则跟全局设置。
@@ -795,7 +820,14 @@ final class SFTPBrowserViewController: NSViewController {
         case .ready: requestReload()
         case .connecting: break
         case .unsupported: break
-        default: Task { await self.connectAndBrowse() }
+        default:
+            if controller.state == .running {
+                Task { await self.connectAndBrowse() }
+            } else {
+                // 终端仍在等待主机密钥信任或完成认证，等终端进入 .running 后再建 SFTP 通道，
+                // 避免在首次连接写入 known_hosts 前就因 StrictHostKeyChecking=yes 抢先报错。
+                statusLabel.stringValue = controller.state.isAlive ? L10n.tr(.sftpOpeningChannel) : controller.state.label
+            }
         }
     }
 
