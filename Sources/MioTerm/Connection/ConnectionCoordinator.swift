@@ -160,13 +160,14 @@ final class ConnectionCoordinator {
                 // 重连同样走一遍指纹确认：服务器换过密钥时要在这里拦住。
                 guard try await ensureHostKeyTrusted(host: host, in: window) else { return }
                 let context = SSHLaunchPlanner.Context.live()
+                let secrets = environment.secrets(for: host)
                 let launch = try SSHLaunchPlanner.terminalLaunch(
                     host: host,
-                    secrets: environment.secrets(for: host),
+                    secrets: secrets,
                     context: context
                 )
                 logX11Preflight(host, context: context)
-                terminal.start(launch)
+                terminal.start(launch, secrets: secrets)
             } else if let stream = makeStream(for: host) {
                 terminal.start(stream)
             }

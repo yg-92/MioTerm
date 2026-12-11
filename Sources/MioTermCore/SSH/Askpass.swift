@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 
 public enum AskpassPromptKind: Equatable, Sendable {
@@ -18,8 +17,8 @@ public enum AskpassHelper {
         arguments.count > 1 && arguments[1] == modeArgument
     }
 
-    /// 由 ssh 调用：优先从一次性机密文件中匹配密码/私钥口令；遇到 Google Authenticator 等
-    /// 二次动态验证码提示（或密码被拒后二次询问）时弹出原生输入框交由用户输入。
+    /// 由 ssh 调用（仅用于 SFTP/探测等无 PTY 通道）：从一次性机密文件中匹配密码/私钥口令；
+    /// 交互式认证与 2FA 全部在终端 PTY 内完成，绝不弹出模态输入框。
     public static func runAndExit(arguments: [String]) -> Never {
         let prompt = arguments.count > 2 ? arguments[2] : ""
         let path = ProcessInfo.processInfo.environment[fileEnvironmentKey] ?? ""
@@ -40,15 +39,7 @@ public enum AskpassHelper {
             }
         }
 
-        // 需要用户输入动态验证码（Google Authenticator / TOTP / MFA）或重新输入凭据。
-        let answer = MainActor.assumeIsolated {
-            promptUserInteractively(prompt: prompt, kind: kind)
-        }
-        guard let answer else {
-            exit(1)
-        }
-        FileHandle.standardOutput.write(Data((answer + "\n").utf8))
-        exit(0)
+        exit(1)
     }
 
     static func markerSuffix(for prompt: String, kind: AskpassPromptKind) -> String? {
@@ -95,34 +86,6 @@ public enum AskpassHelper {
         case .password:
             return trimmed.lowercased().hasSuffix("password:") ? .password : nil
         }
-    }
-
-    @MainActor
-    private static func promptUserInteractively(prompt: String, kind: AskpassPromptKind) -> String? {
-        let app = NSApplication.shared
-        app.setActivationPolicy(.accessory)
-        app.activate(ignoringOtherApps: true)
-
-        let alert = NSAlert()
-        alert.alertStyle = .informational
-        alert.messageText = kind == .oneTimeCode ? "SSH 二次身份验证" : "SSH 身份验证"
-        let trimmedPrompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
-        alert.informativeText = trimmedPrompt.isEmpty
-            ? (kind == .oneTimeCode ? "请输入动态验证码：" : "请输入密码：")
-            : trimmedPrompt
-
-        let field: NSTextField = kind == .oneTimeCode
-            ? NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
-            : NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
-        field.placeholderString = kind == .oneTimeCode ? "例如 6 位动态验证码" : ""
-        alert.accessoryView = field
-        alert.addButton(withTitle: "确定")
-        alert.addButton(withTitle: "取消")
-        alert.window.initialFirstResponder = field
-
-        let response = alert.runModal()
-        guard response == .alertFirstButtonReturn else { return nil }
-        return field.stringValue
     }
 
     /// 会话结束后清理一次性口令文件；进程被强杀时可能没机会调用，
