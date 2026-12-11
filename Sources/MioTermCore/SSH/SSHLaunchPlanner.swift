@@ -86,9 +86,14 @@ public enum SSHLaunchPlanner {
         }
     }
 
-    /// 交互式终端：强制分配远端 PTY。
+    /// 交互式终端：强制分配远端 PTY，并启用 ControlMaster 供同主机 SFTP 复用（避免 Google Authenticator 2FA 重复输码）。
     public static func terminalLaunch(host: HostProfile, secrets: TerminalSecrets?, context: Context) throws -> ProcessLaunch {
         var arguments = commonOptions(for: host, context: context, x11Forwarding: host.x11Forwarding)
+        arguments.append(contentsOf: [
+            "-o", "ControlMaster=auto",
+            "-o", "ControlPath=/tmp/mioterm-ssh-%C",
+            "-o", "ControlPersist=10s",
+        ])
         arguments.append("-tt")
         arguments.append(contentsOf: destinationArguments(for: host))
         // 指定启动目录时改用 “带命令的登录”：先 cd 再执行登录 shell，
@@ -102,8 +107,13 @@ public enum SSHLaunchPlanner {
 
     /// SFTP 子系统通道：`ssh -T -s host sftp`，无 PTY、纯二进制管道，
     /// 与 sftp(1) 内部机制相同，因此不必在远端查找 sftp-server 路径。
+    /// 若终端会话已建立同主机 ControlMaster，则直接复用其已认证隧道（免二次 2FA 验证）。
     public static func sftpLaunch(host: HostProfile, secrets: TerminalSecrets?, context: Context) throws -> ProcessLaunch {
         var arguments = commonOptions(for: host, context: context)
+        arguments.append(contentsOf: [
+            "-o", "ControlMaster=no",
+            "-o", "ControlPath=/tmp/mioterm-ssh-%C",
+        ])
         arguments.append(contentsOf: ["-T", "-s"])
         arguments.append(contentsOf: destinationArguments(for: host))
         arguments.append("sftp")
@@ -190,7 +200,8 @@ public enum SSHLaunchPlanner {
                 "-o", "PreferredAuthentications=password,keyboard-interactive",
                 "-o", "PubkeyAuthentication=no",
                 "-o", "IdentitiesOnly=yes",
-                "-o", "NumberOfPasswordPrompts=1",
+                // 允许密码 + Google Authenticator / keyboard-interactive 多步认证提示。
+                "-o", "NumberOfPasswordPrompts=3",
             ])
         case .privateKey:
             options.append(contentsOf: ["-o", "PreferredAuthentications=publickey", "-o", "IdentitiesOnly=yes"])

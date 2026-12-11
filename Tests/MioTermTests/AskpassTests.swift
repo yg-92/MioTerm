@@ -16,6 +16,12 @@ struct AskpassTests {
         """
         #expect(AskpassHelper.selectSecret(in: store, matching: "yanggang's password: ") == "hunter2")
         #expect(AskpassHelper.selectSecret(in: store, matching: "Enter passphrase for key '/Users/yanggang/.ssh/id_ed25519':") == "key pass")
+        #expect(AskpassHelper.selectSecret(in: store, matching: "Verification code: ").isEmpty)
+        #expect(AskpassHelper.selectSecret(in: store, matching: "Google Authenticator code: ").isEmpty)
+        #expect(AskpassHelper.classifyPrompt("Verification code: ") == .oneTimeCode)
+        #expect(AskpassHelper.classifyPrompt("Enter OTP:") == .oneTimeCode)
+        #expect(AskpassHelper.classifyPrompt("Enter passphrase for key") == .passphrase)
+        #expect(AskpassHelper.classifyPrompt("Password:") == .password)
         #expect(AskpassHelper.selectSecret(in: "password=\(AskpassMaterial.encode("only-one"))", matching: "") == "only-one")
         #expect(AskpassHelper.selectSecret(in: "", matching: "password:").isEmpty)
     }

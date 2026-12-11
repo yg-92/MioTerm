@@ -66,7 +66,8 @@ struct SSHLaunchPlannerTests {
         )
         #expect(launch.arguments.contains("PreferredAuthentications=password,keyboard-interactive"))
         #expect(launch.arguments.contains("PubkeyAuthentication=no"))
-        #expect(launch.arguments.contains("NumberOfPasswordPrompts=1"))
+        #expect(launch.arguments.contains("NumberOfPasswordPrompts=3"))
+        #expect(launch.arguments.contains("ControlMaster=auto"))
         #expect(launch.arguments.contains("ConnectTimeout=5"))
         #expect(launch.arguments.contains("ServerAliveInterval=45"))
 

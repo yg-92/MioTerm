@@ -1,4 +1,11 @@
+import AppKit
 import Foundation
+
+public enum AskpassPromptKind: Equatable, Sendable {
+    case password
+    case passphrase
+    case oneTimeCode
+}
 
 /// OpenSSH 的 askpass 通道。ssh/sftp 运行在我们持有的 PTY 里，若让它向 tty 索要
 /// 口令，密码会混进终端输出；用 SSH_ASKPASS_REQUIRE=force 强制走 askpass，
@@ -11,17 +18,88 @@ public enum AskpassHelper {
         arguments.count > 1 && arguments[1] == modeArgument
     }
 
-    /// 由 ssh 调用：打印本次连接对应的机密后立即退出，不初始化任何界面。
+    /// 由 ssh 调用：优先从一次性机密文件中匹配密码/私钥口令；遇到 Google Authenticator 等
+    /// 二次动态验证码提示（或密码被拒后二次询问）时弹出原生输入框交由用户输入。
     public static func runAndExit(arguments: [String]) -> Never {
         let prompt = arguments.count > 2 ? arguments[2] : ""
         let path = ProcessInfo.processInfo.environment[fileEnvironmentKey] ?? ""
-        var secret = ""
+        let kind = classifyPrompt(prompt)
+
+        var storedSecret = ""
         if !path.isEmpty, let data = FileManager.default.contents(atPath: path),
            let text = String(data: data, encoding: .utf8) {
-            secret = selectSecret(in: text, matching: prompt)
+            storedSecret = selectSecret(in: text, matching: prompt)
         }
-        FileHandle.standardOutput.write(Data((secret + "\n").utf8))
+
+        let markerSuffix: String?
+        switch kind {
+        case .password: markerSuffix = ".pwused"
+        case .passphrase: markerSuffix = ".ppused"
+        case .oneTimeCode: markerSuffix = nil
+        }
+
+        if kind != .oneTimeCode, !storedSecret.isEmpty, let markerSuffix, !path.isEmpty {
+            let markerPath = path + markerSuffix
+            if !FileManager.default.fileExists(atPath: markerPath) {
+                FileManager.default.createFile(atPath: markerPath, contents: nil)
+                FileHandle.standardOutput.write(Data((storedSecret + "\n").utf8))
+                exit(0)
+            }
+        }
+
+        // 需要用户输入动态验证码（Google Authenticator / TOTP / MFA）或重新输入凭据。
+        let answer = MainActor.assumeIsolated {
+            promptUserInteractively(prompt: prompt, kind: kind)
+        }
+        guard let answer else {
+            exit(1)
+        }
+        FileHandle.standardOutput.write(Data((answer + "\n").utf8))
         exit(0)
+    }
+
+    public static func classifyPrompt(_ prompt: String) -> AskpassPromptKind {
+        let lower = prompt.lowercased()
+        let otpKeywords = [
+            "verification code", "google authenticator", "authenticator",
+            "one-time", "one time", "otp", "passcode", "2fa", "mfa",
+            "duo", "security code", "token code", "验证码", "动态码",
+        ]
+        if otpKeywords.contains(where: { lower.contains($0) }) {
+            return .oneTimeCode
+        }
+        if lower.contains("passphrase") || lower.contains("private key") {
+            return .passphrase
+        }
+        return .password
+    }
+
+    @MainActor
+    private static func promptUserInteractively(prompt: String, kind: AskpassPromptKind) -> String? {
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+        app.activate(ignoringOtherApps: true)
+
+        let alert = NSAlert()
+        alert.alertStyle = .informational
+        alert.messageText = kind == .oneTimeCode ? "SSH 二次身份验证" : "SSH 身份验证"
+        let trimmedPrompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        alert.informativeText = trimmedPrompt.isEmpty
+            ? (kind == .oneTimeCode ? "请输入动态验证码：" : "请输入密码：")
+            : trimmedPrompt
+
+        let field: NSTextField = kind == .oneTimeCode
+            ? NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+            : NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        field.placeholderString = kind == .oneTimeCode ? "例如 6 位动态验证码" : ""
+        alert.accessoryView = field
+        alert.addButton(withTitle: "确定")
+        alert.addButton(withTitle: "取消")
+        alert.window.initialFirstResponder = field
+
+        let response = alert.runModal()
+        guard response == .alertFirstButtonReturn else { return nil }
+        return field.stringValue
     }
 
     /// 会话结束后清理一次性口令文件；进程被强杀时可能没机会调用，
@@ -37,10 +115,18 @@ public enum AskpassHelper {
     public static func destroy(fileAt url: URL?) {
         guard let url else { return }
         try? FileManager.default.removeItem(at: url)
+        try? FileManager.default.removeItem(atPath: url.path + ".pwused")
+        try? FileManager.default.removeItem(atPath: url.path + ".ppused")
     }
 
     /// 同一会话可能先后索要连接口令与私钥口令，因此文件里按键值行存放。
     static func selectSecret(in text: String, matching prompt: String) -> String {
+        switch classifyPrompt(prompt) {
+        case .oneTimeCode:
+            return ""
+        case .passphrase, .password:
+            break
+        }
         var password = ""
         var passphrase = ""
         for line in text.split(separator: "\n", omittingEmptySubsequences: true) {
@@ -54,8 +140,7 @@ public enum AskpassHelper {
             default: break
             }
         }
-        let lower = prompt.lowercased()
-        if lower.contains("passphrase") || lower.contains("private key") {
+        if classifyPrompt(prompt) == .passphrase {
             return passphrase
         }
         return password
