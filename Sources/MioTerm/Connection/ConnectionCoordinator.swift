@@ -60,13 +60,14 @@ final class ConnectionCoordinator {
                 return
             }
             let context = SSHLaunchPlanner.Context.live()
+            let secrets = environment.secrets(for: host)
             let launch = try SSHLaunchPlanner.terminalLaunch(
                 host: host,
-                secrets: environment.secrets(for: host),
+                secrets: secrets,
                 context: context
             )
             logX11Preflight(host, context: context)
-            terminal.start(launch)
+            terminal.start(launch, secrets: secrets)
         } catch {
             terminal.failStart(reason: error.localizedDescription)
         }
@@ -79,16 +80,17 @@ final class ConnectionCoordinator {
         do {
             guard try await ensureHostKeyTrusted(host: host, in: window) else { return nil }
             let context = SSHLaunchPlanner.Context.live()
+            let secrets = environment.secrets(for: host)
             let launch = try SSHLaunchPlanner.terminalLaunch(
                 host: host,
-                secrets: environment.secrets(for: host),
+                secrets: secrets,
                 context: context
             )
             logX11Preflight(host, context: context)
             let controller = TerminalController(host: host, settings: environment.settings.settings)
             observe(controller, host: host)
             environment.register(controller)
-            controller.start(launch)
+            controller.start(launch, secrets: secrets)
             return controller
         } catch {
             AlertPresenter.fail(title: L10n.tr(.connectHostFailed, host.displayName), message: error.localizedDescription, in: window)

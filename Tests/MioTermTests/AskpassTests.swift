@@ -65,4 +65,12 @@ struct AskpassTests {
         #expect(AskpassHelper.markerSuffix(for: "Enter passphrase for key:", kind: .passphrase) == ".ppused")
         #expect(AskpassHelper.markerSuffix(for: "(root@host) Verification code:", kind: .oneTimeCode) == nil)
     }
+
+    @Test func interactiveSecretKindMatchesOnlyExplicitPasswordOrPassphrasePrompts() {
+        #expect(AskpassHelper.interactiveSecretKind(forTerminalLine: "root@host's password: ") == .password)
+        #expect(AskpassHelper.interactiveSecretKind(forTerminalLine: "(root@host) Password:") == .password)
+        #expect(AskpassHelper.interactiveSecretKind(forTerminalLine: "Enter passphrase for key '/Users/a/.ssh/id_ed25519':") == .passphrase)
+        #expect(AskpassHelper.interactiveSecretKind(forTerminalLine: "(root@host) Verification code:") == nil)
+        #expect(AskpassHelper.interactiveSecretKind(forTerminalLine: "root@ztl:~#") == nil)
+    }
 }

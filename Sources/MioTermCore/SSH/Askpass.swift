@@ -81,6 +81,22 @@ public enum AskpassHelper {
         return .password
     }
 
+    /// 识别终端 PTY 中直接输出的系统口令提示，仅对明确的密码/私钥口令提示返回类型；
+    /// 二次验证码提示（.oneTimeCode）及普通 shell 输出一律返回 nil，交由用户在终端内输入。
+    public static func interactiveSecretKind(forTerminalLine line: String) -> AskpassPromptKind? {
+        let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.hasSuffix(":") else { return nil }
+        let kind = classifyPrompt(trimmed)
+        switch kind {
+        case .oneTimeCode:
+            return nil
+        case .passphrase:
+            return .passphrase
+        case .password:
+            return trimmed.lowercased().hasSuffix("password:") ? .password : nil
+        }
+    }
+
     @MainActor
     private static func promptUserInteractively(prompt: String, kind: AskpassPromptKind) -> String? {
         let app = NSApplication.shared

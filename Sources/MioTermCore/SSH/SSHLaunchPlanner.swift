@@ -102,7 +102,31 @@ public enum SSHLaunchPlanner {
             arguments.append(startupCommand(directory: host.startupDirectory))
         }
         return try make(arguments: arguments, host: host, secrets: secrets, context: context,
-                        x11Forwarding: host.x11Forwarding)
+                        x11Forwarding: host.x11Forwarding, useAskpass: false)
+    }
+
+    /// 检测同主机终端建立的 ControlMaster 套接字是否已完成认证并就绪。
+    public static func isControlMasterReady(host: HostProfile) -> Bool {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: sshPath)
+        var arguments = [
+            "-o", "ControlPath=/tmp/mioterm-ssh-%C",
+            "-O", "check",
+        ]
+        if host.port != 22 {
+            arguments.append(contentsOf: ["-p", "\(host.port)"])
+        }
+        arguments.append(contentsOf: destinationArguments(for: host))
+        process.arguments = arguments
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        do {
+            try process.run()
+            process.waitUntilExit()
+            return process.terminationStatus == 0
+        } catch {
+            return false
+        }
     }
 
     /// SFTP 子系统通道：`ssh -T -s host sftp`，无 PTY、纯二进制管道，
@@ -139,11 +163,14 @@ public enum SSHLaunchPlanner {
     }
 
     private static func make(arguments: [String], host: HostProfile, secrets: TerminalSecrets?,
-                             context: Context, x11Forwarding: X11Forwarding = .off) throws -> ProcessLaunch {
+                             context: Context, x11Forwarding: X11Forwarding = .off,
+                             useAskpass: Bool = true) throws -> ProcessLaunch {
         var askpassFile: URL?
-        if let secrets, secrets.hasContent {
+        if useAskpass, let secrets, secrets.hasContent {
             try validateIdentity(host: host)
             askpassFile = try AskpassMaterial(password: secrets.password, privateKeyPassphrase: secrets.passphrase).url
+        } else if !useAskpass {
+            try validateIdentity(host: host)
         }
         return ProcessLaunch(
             executable: sshPath,

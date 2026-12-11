@@ -77,7 +77,11 @@ final class AppEnvironment {
     func sftpSession(for controller: TerminalController) -> SFTPSession? {
         guard let host = controller.host, host.supportsSFTP else { return nil }
         if let existing = sftpSessions[controller.sessionID] { return existing }
-        let session = SFTPSession(host: resolvedHost(host), environment: self)
+        let session = SFTPSession(
+            host: resolvedHost(host),
+            environment: self,
+            isTerminalAlive: { [weak controller] in controller?.state.isAlive ?? false }
+        )
         sftpSessions[controller.sessionID] = session
         return session
     }

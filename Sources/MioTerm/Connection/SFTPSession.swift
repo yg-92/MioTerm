@@ -49,6 +49,7 @@ final class SFTPSession {
 
     let host: HostProfile
     private let environment: AppEnvironment
+    private let isTerminalAlive: @MainActor () -> Bool
 
     private(set) var state: State = .closed {
         didSet {
@@ -73,9 +74,10 @@ final class SFTPSession {
     var onStateChange: ((State) -> Void)?
     var onTransferUpdate: ((SFTPTransferProgress) -> Void)?
 
-    init(host: HostProfile, environment: AppEnvironment) {
+    init(host: HostProfile, environment: AppEnvironment, isTerminalAlive: @escaping @MainActor () -> Bool = { true }) {
         self.host = host
         self.environment = environment
+        self.isTerminalAlive = isTerminalAlive
     }
 
     /// 复用已有通道，否则建一条；失败会把原因（含 ssh stderr）抛回调用方。
@@ -128,6 +130,7 @@ final class SFTPSession {
     private func open() async throws -> SFTPClient {
         guard host.protocolKind.supportsSFTP else { throw SessionError.notSupported(host.protocolKind) }
         guard host.sftpEnabled else { throw SessionError.disabled }
+        await waitForControlMasterIfNeeded()
         let launch = try SSHLaunchPlanner.sftpLaunch(
             host: host,
             secrets: environment.secrets(for: host),
@@ -145,6 +148,21 @@ final class SFTPSession {
         } catch {
             let detail = transport.errorText
             throw SFTPConnection.ConnectionError.closed(detail.isEmpty ? error.localizedDescription : detail)
+        }
+    }
+
+    /// 若终端正在完成 2FA 等交互认证，等其 ControlMaster 套接字就绪再起 SFTP，
+    /// 避免在终端完成认证前抢先起独立 SFTP 连接导致二次验证失败或重放拦截。
+    private func waitForControlMasterIfNeeded() async {
+        let host = self.host
+        let deadline = Date().addingTimeInterval(TimeInterval(max(30, host.connectTimeout + 25)))
+        while Date() < deadline {
+            if Task.isCancelled || !isTerminalAlive() { return }
+            let ready = await Task.detached(priority: .utility) {
+                SSHLaunchPlanner.isControlMasterReady(host: host)
+            }.value
+            if ready { return }
+            try? await Task.sleep(for: .milliseconds(250))
         }
     }
 

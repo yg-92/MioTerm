@@ -59,28 +59,36 @@ struct SSHLaunchPlannerTests {
         var host = HostProfile(name: "pw", address: "h", username: "u", authMethod: .password)
         host.connectTimeout = 5
         host.keepaliveInterval = 45
-        let launch = try SSHLaunchPlanner.terminalLaunch(
+        let terminal = try SSHLaunchPlanner.terminalLaunch(
             host: host,
             secrets: TerminalSecrets(password: "hunter2"),
             context: makeContext()
         )
-        #expect(launch.arguments.contains("PreferredAuthentications=keyboard-interactive,password"))
-        #expect(launch.arguments.contains("PubkeyAuthentication=no"))
-        #expect(launch.arguments.contains("NumberOfPasswordPrompts=1"))
-        #expect(launch.arguments.contains("ControlMaster=auto"))
-        #expect(launch.arguments.contains("ControlPersist=no"))
-        #expect(launch.arguments.contains("ConnectTimeout=5"))
-        #expect(launch.arguments.contains("ServerAliveInterval=45"))
+        #expect(terminal.arguments.contains("PreferredAuthentications=keyboard-interactive,password"))
+        #expect(terminal.arguments.contains("PubkeyAuthentication=no"))
+        #expect(terminal.arguments.contains("NumberOfPasswordPrompts=1"))
+        #expect(terminal.arguments.contains("ControlMaster=auto"))
+        #expect(terminal.arguments.contains("ControlPersist=no"))
+        #expect(terminal.arguments.contains("ConnectTimeout=5"))
+        #expect(terminal.arguments.contains("ServerAliveInterval=45"))
 
-        let environment = launch.environment
-        #expect(environment.contains { $0.hasPrefix("SSH_ASKPASS_REQUIRE=force") })
-        #expect(environment.contains { $0.hasPrefix("SSH_ASKPASS=/tmp/mio test/askpass.sh") })
-        #expect(environment.contains { $0.hasPrefix("MIOTERM_ASKPASS_FILE=") })
-        #expect(environment.contains("TERM=xterm-256color"))
-        #expect(environment.contains("PATH=/usr/bin:/bin"))
+        // 交互式终端不强制走 SSH_ASKPASS 弹窗，把 2FA 与交互提示留在终端内处理。
+        #expect(terminal.askpassFile == nil)
+        #expect(!terminal.environment.contains { $0.hasPrefix("SSH_ASKPASS_REQUIRE=") })
+        #expect(terminal.environment.contains("TERM=xterm-256color"))
+        #expect(terminal.environment.contains("PATH=/usr/bin:/bin"))
         // agent 套接字必须透传，否则 automatic 模式下用不了用户的 keychain agent。
-        #expect(environment.contains("SSH_AUTH_SOCK=/tmp/ssh-agent/sock"))
-        try? FileManager.default.removeItem(at: launch.askpassFile!)
+        #expect(terminal.environment.contains("SSH_AUTH_SOCK=/tmp/ssh-agent/sock"))
+
+        let sftp = try SSHLaunchPlanner.sftpLaunch(
+            host: host,
+            secrets: TerminalSecrets(password: "hunter2"),
+            context: makeContext()
+        )
+        #expect(sftp.environment.contains { $0.hasPrefix("SSH_ASKPASS_REQUIRE=force") })
+        #expect(sftp.environment.contains { $0.hasPrefix("SSH_ASKPASS=/tmp/mio test/askpass.sh") })
+        #expect(sftp.environment.contains { $0.hasPrefix("MIOTERM_ASKPASS_FILE=") })
+        try? FileManager.default.removeItem(at: sftp.askpassFile!)
     }
 
     @Test func secretsWithoutContentDoNotEnableAskpass() throws {
@@ -130,7 +138,7 @@ struct SSHLaunchPlannerTests {
 
     @Test func redactedDescriptionHidesAskpassPath() throws {
         let host = HostProfile(name: "pw", address: "h", username: "u", authMethod: .password)
-        let launch = try SSHLaunchPlanner.terminalLaunch(
+        let launch = try SSHLaunchPlanner.sftpLaunch(
             host: host,
             secrets: TerminalSecrets(password: "hunter2"),
             context: makeContext()

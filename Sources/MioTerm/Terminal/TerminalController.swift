@@ -48,6 +48,8 @@ final class TerminalController: NSObject, SessionControlling, LocalProcessTermin
     }
     private(set) var workingDirectory: String?
     private var askpassFile: URL?
+    private var pendingPassword: String?
+    private var pendingPassphrase: String?
     private var appliedScrollbackLines: Int
     private var isBackdropTranslucent = false
     private var remoteTitle: String?
@@ -169,6 +171,7 @@ final class TerminalController: NSObject, SessionControlling, LocalProcessTermin
             Task { @MainActor in
                 self.outputClock.clearActivity()
                 self.follow.noteOutput()
+                self.tryAutoFillPendingSecretIfPrompted()
             }
         }
         follow.setScreenLineProvider { [weak self] in self?.lastScreenLine() }
@@ -261,11 +264,13 @@ final class TerminalController: NSObject, SessionControlling, LocalProcessTermin
 
     /// 启动 SSH 会话。launch 由 SSHLaunchPlanner 生成，机密落在一次性文件里。
     /// 状态已结束时会原地重启同一个视图，断线重连不会丢掉标签和输出历史。
-    func start(_ launch: ProcessLaunch) {
+    func start(_ launch: ProcessLaunch, secrets: TerminalSecrets? = nil) {
         guard !state.isAlive, let process = processView else { return }
         prepareForReconnectIfNeeded()
         resetContextTracking()
         askpassFile = launch.askpassFile
+        pendingPassword = (secrets?.password?.isEmpty == false) ? secrets?.password : nil
+        pendingPassphrase = (secrets?.passphrase?.isEmpty == false) ? secrets?.passphrase : nil
         state = .starting
         FileLogger.shared.info("启动会话 \(title)：\(launch.redactedDescription)")
         installOutputWatch(process)
@@ -547,8 +552,34 @@ final class TerminalController: NSObject, SessionControlling, LocalProcessTermin
 
     /// 重开一条会话可能就换了一台机器，基线主机名与嵌套状态都要重来。
     private func resetContextTracking() {
+        pendingPassword = nil
+        pendingPassphrase = nil
         follow.reset()
         follow.isLive = true
+    }
+
+    private func tryAutoFillPendingSecretIfPrompted() {
+        guard pendingPassword != nil || pendingPassphrase != nil else { return }
+        guard state.isAlive, !isInAlternateScreen else { return }
+        if follow.context.directory != nil {
+            pendingPassword = nil
+            pendingPassphrase = nil
+            return
+        }
+        guard let line = lastScreenLine(),
+              let kind = AskpassHelper.interactiveSecretKind(forTerminalLine: line) else { return }
+        switch kind {
+        case .password:
+            guard let password = pendingPassword else { return }
+            pendingPassword = nil
+            terminalView.send(data: ArraySlice((password + "\n").utf8))
+        case .passphrase:
+            guard let passphrase = pendingPassphrase else { return }
+            pendingPassphrase = nil
+            terminalView.send(data: ArraySlice((passphrase + "\n").utf8))
+        case .oneTimeCode:
+            break
+        }
     }
 
     /// 断线时远端来不及收尾：屏幕可能还停在 vim 之类的备用缓冲，鼠标上报等模式
@@ -570,6 +601,8 @@ final class TerminalController: NSObject, SessionControlling, LocalProcessTermin
     }
 
     func processTerminated(source: TerminalView, exitCode: Int32?) {
+        pendingPassword = nil
+        pendingPassphrase = nil
         destroyAskpass()
         state = .exited(exitCode)
         follow.isLive = false
