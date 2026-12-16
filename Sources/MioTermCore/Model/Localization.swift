@@ -355,6 +355,8 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case hostFormTerminalType
     case hostFormTimeout
     case hostFormKeepalive
+    case hostFormAddressFamily
+    case hostFormAddressFamilyAuto
     case hostFormX11
     case hostFormX11Off
     case hostFormX11Restricted

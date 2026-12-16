@@ -116,6 +116,9 @@ public enum SSHLaunchPlanner {
             "-o", "ControlPath=/tmp/mioterm-ssh-%C",
             "-O", "check",
         ]
+        if let flag = host.addressFamily.sshFlag {
+            arguments.append(flag)
+        }
         if host.port != 22 {
             arguments.append(contentsOf: ["-p", "\(host.port)"])
         }
@@ -185,7 +188,11 @@ public enum SSHLaunchPlanner {
 
     static func commonOptions(for host: HostProfile, context: Context,
                               x11Forwarding: X11Forwarding = .off) -> [String] {
-        var options: [String] = [
+        var options: [String] = []
+        if let flag = host.addressFamily.sshFlag {
+            options.append(flag)
+        }
+        options.append(contentsOf: [
             "-o", "LogLevel=ERROR",
             // ~/.ssh/config 里的 EscapeChar 会截获 “~”，会话里输入波浪号时
             // 可能意外进入 ssh 的转义命令，这里统一关掉。
@@ -199,7 +206,7 @@ public enum SSHLaunchPlanner {
             "-o", "TCPKeepAlive=yes",
             "-o", "BatchMode=no",
             "-o", "ClearAllForwardings=yes",
-        ]
+        ])
         if host.keepaliveInterval > 0 {
             options.append(contentsOf: ["-o", "ServerAliveInterval=\(host.keepaliveInterval)", "-o", "ServerAliveCountMax=3"])
         }

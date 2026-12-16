@@ -31,7 +31,7 @@ public struct HostKeyGuard {
 
     /// 探测失败（网络不通、端口关闭）直接抛错，由调用方与 “指纹不符” 区分处理。
     public func evaluate(host: HostProfile) async throws -> HostKeyDecision {
-        let scanned = try await prober.probe(host: host.address, port: host.port, timeout: max(3, host.connectTimeout))
+        let scanned = try await prober.probe(host: host.address, port: host.port, timeout: max(3, host.connectTimeout), addressFamily: host.addressFamily)
         return await decision(for: host, scanned: scanned)
     }
 

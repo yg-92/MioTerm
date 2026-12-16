@@ -312,6 +312,26 @@ struct SSHLaunchPlannerTests {
         #expect(rdp.normalized().systemIcon == .default)
     }
 
+    @Test func addressFamilyPassesFlagAndRoundTrips() throws {
+        var host = HostProfile(name: "v6", address: "gateway6.example", username: "root")
+        #expect(host.addressFamily == .automatic)
+        host.addressFamily = .ipv6
+
+        let terminal = try SSHLaunchPlanner.terminalLaunch(host: host, secrets: nil, context: makeContext())
+        #expect(terminal.arguments.contains("-6"))
+        #expect(!terminal.arguments.contains("-4"))
+
+        let sftp = try SSHLaunchPlanner.sftpLaunch(host: host, secrets: nil, context: makeContext())
+        #expect(sftp.arguments.contains("-6"))
+
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let decoded = try decoder.decode(HostProfile.self, from: encoder.encode(host))
+        #expect(decoded.addressFamily == .ipv6)
+    }
+
     @Test func detectsSSHSystemIconFromOSReleaseAndUname() {
         #expect(SSHSystemIcon.detect(fromOSReleaseOutput: "NAME=\"Ubuntu\"\nID=ubuntu\nID_LIKE=debian\n") == .ubuntu)
         #expect(SSHSystemIcon.detect(fromOSReleaseOutput: "NAME=\"CentOS Linux\"\nID=\"centos\"\nID_LIKE=\"rhel fedora\"\n") == .centos)

@@ -74,6 +74,29 @@ public enum X11Forwarding: String, Codable, CaseIterable, Sendable {
     public var isEnabled: Bool { self != .off }
 }
 
+/// SSH 连接使用的 IP 地址族：双栈域名在局域网同时存在 A/AAAA 记录时可显式锁定 IPv6（-6）或 IPv4（-4）。
+public enum SSHAddressFamily: String, Codable, CaseIterable, Sendable {
+    case automatic
+    case ipv4
+    case ipv6
+
+    public var displayName: String {
+        switch self {
+        case .automatic: return L10n.tr(.hostFormAddressFamilyAuto)
+        case .ipv4: return "IPv4 (-4)"
+        case .ipv6: return "IPv6 (-6)"
+        }
+    }
+
+    public var sshFlag: String? {
+        switch self {
+        case .automatic: return nil
+        case .ipv4: return "-4"
+        case .ipv6: return "-6"
+        }
+    }
+}
+
 /// SSH 主机在侧栏展示的操作系统图标；不指定时使用默认终端图标。
 public enum SSHSystemIcon: String, Codable, CaseIterable, Sendable {
     case `default`
@@ -256,6 +279,8 @@ public struct HostProfile: Codable, Equatable, Identifiable, Sendable {
     public var terminalType: String
     /// X11 转发档位；非 SSH 协议没有 X11 概念，规范化时一律回到 off。
     public var x11Forwarding: X11Forwarding
+    /// SSH 连接使用的 IP 协议版本（自动 / -4 / -6）。
+    public var addressFamily: SSHAddressFamily
     /// 是否为此主机启用 SFTP 文件通道；旧配置默认保持启用。
     public var sftpEnabled: Bool
     public var supportsSFTP: Bool { protocolKind.supportsSFTP && sftpEnabled }
@@ -288,6 +313,7 @@ public struct HostProfile: Codable, Equatable, Identifiable, Sendable {
         startupDirectory: String = "",
         terminalType: String = "",
         x11Forwarding: X11Forwarding = .off,
+        addressFamily: SSHAddressFamily = .automatic,
         sftpEnabled: Bool = true,
         rdpAudioEnabled: Bool = false,
         systemIcon: SSHSystemIcon = .default,
@@ -315,6 +341,7 @@ public struct HostProfile: Codable, Equatable, Identifiable, Sendable {
         self.startupDirectory = startupDirectory
         self.terminalType = terminalType
         self.x11Forwarding = x11Forwarding
+        self.addressFamily = addressFamily
         self.sftpEnabled = sftpEnabled
         self.rdpAudioEnabled = rdpAudioEnabled
         self.systemIcon = systemIcon
@@ -350,6 +377,7 @@ public struct HostProfile: Codable, Equatable, Identifiable, Sendable {
         startupDirectory = try container.decode(String.self, forKey: .startupDirectory)
         terminalType = try container.decode(String.self, forKey: .terminalType)
         x11Forwarding = try container.decodeIfPresent(X11Forwarding.self, forKey: .x11Forwarding) ?? .off
+        addressFamily = try container.decodeIfPresent(SSHAddressFamily.self, forKey: .addressFamily) ?? .automatic
         sftpEnabled = try container.decodeIfPresent(Bool.self, forKey: .sftpEnabled) ?? true
         rdpAudioEnabled = try container.decodeIfPresent(Bool.self, forKey: .rdpAudioEnabled) ?? false
         systemIcon = try container.decodeIfPresent(SSHSystemIcon.self, forKey: .systemIcon) ?? .default
@@ -398,6 +426,7 @@ public struct HostProfile: Codable, Equatable, Identifiable, Sendable {
         // Telnet/串口没有 ssh 可以转发，档位留着只会让人以为窗口会出来。
         if copy.protocolKind != .ssh {
             copy.x11Forwarding = .off
+            copy.addressFamily = .automatic
             copy.systemIcon = .default
         }
         if copy.port == 22, copy.protocolKind == .telnet { copy.port = 23 }

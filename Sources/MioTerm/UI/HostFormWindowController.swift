@@ -32,6 +32,7 @@ final class HostFormWindowController: NSWindowController, NSWindowDelegate {
     private let startupDirectoryField = NSTextField()
     /// 终端类型可从常用 TERM 里挑，也能直接输入；留空表示跟随设置里的默认值。
     private let terminalTypeField = NSComboBox()
+    private let addressFamilyPopup = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
     /// X11 转发：远端跑图形程序，窗口由本机 XQuartz 显示。
     private let x11Popup = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
     private let systemIconPopup = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
@@ -88,6 +89,7 @@ final class HostFormWindowController: NSWindowController, NSWindowDelegate {
     private var selectedStopBits: String { selected(stopBitsPopup, Self.formStopBits) }
     private var selectedParity: Parity { selected(parityPopup, Parity.allCases) }
     private var selectedLineEnding: LineEnding { selected(lineEndingPopup, LineEnding.allCases) }
+    private var selectedAddressFamily: SSHAddressFamily { selected(addressFamilyPopup, SSHAddressFamily.allCases) }
     private var selectedX11Forwarding: X11Forwarding { selected(x11Popup, X11Forwarding.allCases) }
     private var selectedSystemIcon: SSHSystemIcon { selected(systemIconPopup, SSHSystemIcon.allCases) }
 
@@ -147,6 +149,9 @@ final class HostFormWindowController: NSWindowController, NSWindowDelegate {
         clearSecretCheckbox.target = self
         clearSecretCheckbox.action = #selector(clearSecretChanged(_:))
 
+        addressFamilyPopup.autoenablesItems = false
+        addressFamilyPopup.addItems(withTitles: SSHAddressFamily.allCases.map { $0.displayName })
+        addressFamilyPopup.toolTip = "双栈域名同时存在 IPv4/IPv6 记录时，可强制使用 -4 或 -6。"
         x11Popup.autoenablesItems = false
         x11Popup.addItems(withTitles: X11Forwarding.allCases.map { $0.displayName })
         for iconKind in SSHSystemIcon.allCases {
@@ -249,6 +254,7 @@ final class HostFormWindowController: NSWindowController, NSWindowDelegate {
             [label(L10n.tr(.hostFormKeepalive)), keepaliveField],
             [label(L10n.tr(.hostFormStartupDir)), startupDirectoryField],
             [label(L10n.tr(.hostFormTerminalType)), terminalTypeField],
+            [label(L10n.tr(.hostFormAddressFamily)), addressFamilyPopup],
             [label(L10n.tr(.hostFormX11)), x11Popup],
             [NSView(), x11DependencyLabel],
             [label(L10n.tr(.hostFormSystemIcon)), systemIconPopup],
@@ -370,6 +376,7 @@ final class HostFormWindowController: NSWindowController, NSWindowDelegate {
         identityField.stringValue = host.identityFile
         startupDirectoryField.stringValue = host.startupDirectory
         terminalTypeField.stringValue = host.terminalType
+        addressFamilyPopup.selectItem(at: SSHAddressFamily.allCases.firstIndex(of: host.addressFamily) ?? 0)
         x11Popup.selectItem(at: X11Forwarding.allCases.firstIndex(of: host.x11Forwarding) ?? 0)
         systemIconPopup.selectItem(at: SSHSystemIcon.allCases.firstIndex(of: host.systemIcon) ?? 0)
         timeoutField.stringValue = "\(host.connectTimeout)"
@@ -542,6 +549,7 @@ final class HostFormWindowController: NSWindowController, NSWindowDelegate {
         setRowHidden(authPopup, hidden: !isSSH)
         setRowHidden(keepaliveField, hidden: !isSSH)
         setRowHidden(startupDirectoryField, hidden: !isSSH)
+        setRowHidden(addressFamilyPopup, hidden: !isSSH)
         setRowHidden(x11Popup, hidden: !isSSH)
         setRowHidden(systemIconPopup, hidden: !isSSH)
         setRowHidden(sftpCheckbox, hidden: !isSSH)
@@ -615,6 +623,7 @@ final class HostFormWindowController: NSWindowController, NSWindowDelegate {
         host.startupDirectory = startupDirectoryField.stringValue
         // 存空串而不是当场填上默认值：这样以后改设置里的默认，未指定的主机会跟着变。
         host.terminalType = TerminalTypes.sanitized(terminalTypeField.stringValue)
+        host.addressFamily = selectedAddressFamily
         host.x11Forwarding = selectedX11Forwarding
         host.systemIcon = selectedSystemIcon
         host.sftpEnabled = sftpCheckbox.state == .on

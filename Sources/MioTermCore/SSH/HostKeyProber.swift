@@ -43,7 +43,14 @@ public enum HostKeyProbeError: LocalizedError, Equatable {
 /// 便于在测试里替换真实网络探测。
 public protocol HostKeyScanning: Sendable {
     func probe(host: String, port: Int, timeout: Int) async throws -> [ScannedHostKey]
+    func probe(host: String, port: Int, timeout: Int, addressFamily: SSHAddressFamily) async throws -> [ScannedHostKey]
     func fingerprint(keyLine: String) async throws -> String
+}
+
+public extension HostKeyScanning {
+    func probe(host: String, port: Int, timeout: Int, addressFamily: SSHAddressFamily) async throws -> [ScannedHostKey] {
+        try await probe(host: host, port: port, timeout: timeout)
+    }
 }
 
 /// 用 ssh-keyscan 取公钥、用 ssh-keygen 算指纹。keyscan 只做握手，
@@ -62,10 +69,19 @@ public final class HostKeyProber: HostKeyScanning, @unchecked Sendable {
     }
 
     public func probe(host: String, port: Int, timeout: Int = 10) async throws -> [ScannedHostKey] {
+        try await probe(host: host, port: port, timeout: timeout, addressFamily: .automatic)
+    }
+
+    public func probe(host: String, port: Int, timeout: Int = 10, addressFamily: SSHAddressFamily) async throws -> [ScannedHostKey] {
         let token = Self.hostToken(host: host, port: port)
+        var arguments = ["-p", "\(port)", "-T", "\(max(1, timeout))", "-t", "ed25519,ecdsa,rsa"]
+        if let flag = addressFamily.sshFlag {
+            arguments.append(flag)
+        }
+        arguments.append(host)
         let result = try await runner.run(
             executable: Self.keyscanPath,
-            arguments: ["-p", "\(port)", "-T", "\(max(1, timeout))", "-t", "ed25519,ecdsa,rsa", host],
+            arguments: arguments,
             timeout: TimeInterval(max(1, timeout)) + 5
         )
         let parsed = Self.parseKeyscanLines(result.outputText, token: token)

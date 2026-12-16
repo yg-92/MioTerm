@@ -353,7 +353,7 @@ final class ConnectionCoordinator {
     /// 主动重新探测指纹，用于服务器换密钥后的手工更新。
     func refreshFingerprint(host: HostProfile, in window: NSWindow?) async {
         do {
-            let keys = try await HostKeyProber().probe(host: host.address, port: host.port, timeout: max(3, host.connectTimeout))
+            let keys = try await HostKeyProber().probe(host: host.address, port: host.port, timeout: max(3, host.connectTimeout), addressFamily: host.addressFamily)
             let alert = NSAlert()
             alert.messageText = L10n.tr(.connectCurrentFingerprintTitle, host.displayName)
             alert.informativeText = Self.fingerprintList(keys)
