@@ -30,7 +30,14 @@ public enum AskpassHelper {
             storedSecret = selectSecret(in: text, matching: prompt)
         }
 
-        if kind != .oneTimeCode, !storedSecret.isEmpty, let markerSuffix = markerSuffix(for: prompt, kind: kind), !path.isEmpty {
+        if kind == .oneTimeCode {
+            if !path.isEmpty {
+                FileManager.default.createFile(atPath: path + ".needstty", contents: nil)
+            }
+            exit(1)
+        }
+
+        if !storedSecret.isEmpty, let markerSuffix = markerSuffix(for: prompt, kind: kind), !path.isEmpty {
             let markerPath = path + markerSuffix
             if !FileManager.default.fileExists(atPath: markerPath) {
                 FileManager.default.createFile(atPath: markerPath, contents: nil)
@@ -104,6 +111,7 @@ public enum AskpassHelper {
         try? FileManager.default.removeItem(atPath: url.path + ".pwused")
         try? FileManager.default.removeItem(atPath: url.path + ".kipwused")
         try? FileManager.default.removeItem(atPath: url.path + ".ppused")
+        try? FileManager.default.removeItem(atPath: url.path + ".needstty")
     }
 
     /// 同一会话可能先后索要连接口令与私钥口令，因此文件里按键值行存放。

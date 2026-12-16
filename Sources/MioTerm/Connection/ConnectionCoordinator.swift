@@ -64,9 +64,15 @@ final class ConnectionCoordinator {
             let launch = try SSHLaunchPlanner.terminalLaunch(
                 host: host,
                 secrets: secrets,
-                context: context
+                context: context,
+                forceInteractiveTTY: Self.needsInteractiveTTY(hostID: host.id)
             )
             logX11Preflight(host, context: context)
+            terminal.onInteractiveAuthFallback = { [weak self, weak terminal] in
+                guard let self, let terminal else { return }
+                Self.markNeedsInteractiveTTY(hostID: host.id)
+                self.relaunchInteractiveTTY(terminal, host: host)
+            }
             terminal.start(launch, secrets: secrets)
         } catch {
             terminal.failStart(reason: error.localizedDescription)
@@ -84,12 +90,18 @@ final class ConnectionCoordinator {
             let launch = try SSHLaunchPlanner.terminalLaunch(
                 host: host,
                 secrets: secrets,
-                context: context
+                context: context,
+                forceInteractiveTTY: Self.needsInteractiveTTY(hostID: host.id)
             )
             logX11Preflight(host, context: context)
             let controller = TerminalController(host: host, settings: environment.settings.settings)
             observe(controller, host: host)
             environment.register(controller)
+            controller.onInteractiveAuthFallback = { [weak self, weak controller] in
+                guard let self, let controller else { return }
+                Self.markNeedsInteractiveTTY(hostID: host.id)
+                self.relaunchInteractiveTTY(controller, host: host)
+            }
             controller.start(launch, secrets: secrets)
             return controller
         } catch {
@@ -164,9 +176,15 @@ final class ConnectionCoordinator {
                 let launch = try SSHLaunchPlanner.terminalLaunch(
                     host: host,
                     secrets: secrets,
-                    context: context
+                    context: context,
+                    forceInteractiveTTY: Self.needsInteractiveTTY(hostID: host.id)
                 )
                 logX11Preflight(host, context: context)
+                terminal.onInteractiveAuthFallback = { [weak self, weak terminal] in
+                    guard let self, let terminal else { return }
+                    Self.markNeedsInteractiveTTY(hostID: host.id)
+                    self.relaunchInteractiveTTY(terminal, host: host)
+                }
                 terminal.start(launch, secrets: secrets)
             } else if let stream = makeStream(for: host) {
                 terminal.start(stream)
@@ -175,6 +193,36 @@ final class ConnectionCoordinator {
             AlertPresenter.fail(title: L10n.tr(.connectReconnectFailed, host.displayName),
                                 message: error.localizedDescription,
                                 in: window)
+        }
+    }
+
+    private static let interactiveTTYDefaultsKey = "MioTerm.InteractiveTTYHostIDs"
+
+    private static func needsInteractiveTTY(hostID: String) -> Bool {
+        let ids = UserDefaults.standard.stringArray(forKey: interactiveTTYDefaultsKey) ?? []
+        return ids.contains(hostID)
+    }
+
+    private static func markNeedsInteractiveTTY(hostID: String) {
+        var ids = UserDefaults.standard.stringArray(forKey: interactiveTTYDefaultsKey) ?? []
+        guard !ids.contains(hostID) else { return }
+        ids.append(hostID)
+        UserDefaults.standard.set(ids, forKey: interactiveTTYDefaultsKey)
+    }
+
+    private func relaunchInteractiveTTY(_ terminal: TerminalController, host: HostProfile) {
+        do {
+            let context = SSHLaunchPlanner.Context.live()
+            let secrets = environment.secrets(for: host)
+            let launch = try SSHLaunchPlanner.terminalLaunch(
+                host: host,
+                secrets: secrets,
+                context: context,
+                forceInteractiveTTY: true
+            )
+            terminal.start(launch, secrets: secrets)
+        } catch {
+            terminal.failStart(reason: error.localizedDescription)
         }
     }
 

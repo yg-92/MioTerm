@@ -72,13 +72,24 @@ struct SSHLaunchPlannerTests {
         #expect(terminal.arguments.contains("ConnectTimeout=5"))
         #expect(terminal.arguments.contains("ServerAliveInterval=45"))
 
-        // 交互式终端不强制走 SSH_ASKPASS 弹窗，把 2FA 与交互提示留在终端内处理。
-        #expect(terminal.askpassFile == nil)
-        #expect(!terminal.environment.contains { $0.hasPrefix("SSH_ASKPASS_REQUIRE=") })
+        // 普通密码主机默认走 SSH_ASKPASS 静默填密，不在终端里回显 `password:` 提示。
+        #expect(terminal.askpassFile != nil)
+        #expect(terminal.environment.contains { $0.hasPrefix("SSH_ASKPASS_REQUIRE=force") })
         #expect(terminal.environment.contains("TERM=xterm-256color"))
         #expect(terminal.environment.contains("PATH=/usr/bin:/bin"))
         // agent 套接字必须透传，否则 automatic 模式下用不了用户的 keychain agent。
         #expect(terminal.environment.contains("SSH_AUTH_SOCK=/tmp/ssh-agent/sock"))
+        try? FileManager.default.removeItem(at: terminal.askpassFile!)
+
+        // 2FA 交互回退模式不启用 SSH_ASKPASS，把验证码交互交给终端 PTY。
+        let interactive = try SSHLaunchPlanner.terminalLaunch(
+            host: host,
+            secrets: TerminalSecrets(password: "hunter2"),
+            context: makeContext(),
+            forceInteractiveTTY: true
+        )
+        #expect(interactive.askpassFile == nil)
+        #expect(!interactive.environment.contains { $0.hasPrefix("SSH_ASKPASS_REQUIRE=") })
 
         let sftp = try SSHLaunchPlanner.sftpLaunch(
             host: host,

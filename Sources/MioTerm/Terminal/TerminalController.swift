@@ -62,6 +62,8 @@ final class TerminalController: NSObject, SessionControlling, LocalProcessTermin
     var onFocus: (() -> Void)?
     /// 用户回车提交了一条完整命令。命令库据此记账，界面不参与逐字节输入。
     var onCommand: ((String) -> Void)?
+    /// askpass 遇到 2FA 等需要终端交互的提示时触发，由连接协调器立即切到终端直连模式重开。
+    var onInteractiveAuthFallback: (() -> Void)?
 
     /// 文件面板要的事实：当前目录 + “文件系统又变了”的计数。
     /// 判定与读屏的时序全在 TerminalFollowPipeline，这里只接视图事件。
@@ -601,9 +603,22 @@ final class TerminalController: NSObject, SessionControlling, LocalProcessTermin
     }
 
     func processTerminated(source: TerminalView, exitCode: Int32?) {
+        let needsInteractiveTTY = askpassFile.map {
+            FileManager.default.fileExists(atPath: $0.path + ".needstty")
+        } ?? false
         pendingPassword = nil
         pendingPassphrase = nil
         destroyAskpass()
+        if needsInteractiveTTY, let fallback = onInteractiveAuthFallback {
+            onInteractiveAuthFallback = nil
+            state = .idle
+            follow.isLive = false
+            follow.stop()
+            terminalView.feed(text: "\u{1B}[2J\u{1B}[H")
+            fallback()
+            return
+        }
+        onInteractiveAuthFallback = nil
         state = .exited(exitCode)
         follow.isLive = false
         follow.stop()

@@ -87,7 +87,10 @@ public enum SSHLaunchPlanner {
     }
 
     /// 交互式终端：强制分配远端 PTY，并启用 ControlMaster 供同主机 SFTP 复用（避免 Google Authenticator 2FA 重复输码）。
-    public static func terminalLaunch(host: HostProfile, secrets: TerminalSecrets?, context: Context) throws -> ProcessLaunch {
+    /// 默认通过 SSH_ASKPASS 静默填入已保存密码（终端不回显 `password:` 提示）；
+    /// 若主机需要 2FA 等交互输入，传 `forceInteractiveTTY: true` 回退到终端内直接交互。
+    public static func terminalLaunch(host: HostProfile, secrets: TerminalSecrets?, context: Context,
+                                      forceInteractiveTTY: Bool = false) throws -> ProcessLaunch {
         var arguments = commonOptions(for: host, context: context, x11Forwarding: host.x11Forwarding)
         arguments.append(contentsOf: [
             "-o", "ControlMaster=auto",
@@ -102,7 +105,7 @@ public enum SSHLaunchPlanner {
             arguments.append(startupCommand(directory: host.startupDirectory))
         }
         return try make(arguments: arguments, host: host, secrets: secrets, context: context,
-                        x11Forwarding: host.x11Forwarding, useAskpass: false)
+                        x11Forwarding: host.x11Forwarding, useAskpass: !forceInteractiveTTY)
     }
 
     /// 检测同主机终端建立的 ControlMaster 套接字是否已完成认证并就绪。
